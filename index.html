@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Indian Art History Explorer</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; }
+    #map { height: 100vh; width: 100%; }
+    #sidebar {
+      position: absolute;
+      top: 10px; left: 10px;
+      background: white; padding: 12px;
+      border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      max-height: 90vh; overflow-y: auto; width: 280px;
+      font-size: 14px;
+    }
+    #sidebar h2 { margin-top: 0; font-size: 18px; }
+    .place-card {
+      border: 1px solid #ddd; border-radius: 8px;
+      margin-bottom: 10px; padding: 8px;
+      cursor: pointer;
+    }
+    .place-card:hover { background: #f7f7f7; }
+    .tags span {
+      background: #eee; border-radius: 10px; padding: 2px 6px;
+      margin-right: 4px; font-size: 12px;
+    }
+    img.preview { width: 100%; border-radius: 6px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <h2>Indian Art History Explorer</h2>
+    <p style="margin: 0 0 10px 0; font-size: 12px; color: #666; text-align: center;">Made by Eshan</p>
+    <input type="text" id="search" placeholder="Search..." style="width:100%; margin-bottom:10px; padding:5px;"/>
+    <div id="cards"></div>
+  </div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // --- 8 Selected Sites ---
+    const PLACES = [
+      {
+        id: "ajanta",
+        name: "Ajanta Caves",
+        state: "Maharashtra",
+        coords: [20.551, 75.703],
+        period: "2nd c. BCE – 6th c. CE",
+        movement: ["Buddhist", "Murals"],
+        summary: "UNESCO site famed for Buddhist rock-cut caves with exquisite murals.",
+        key: ["Vakataka murals", "Jataka tales"],
+        img: "ajanta.jpg"
+      },
+      {
+        id: "ellora",
+        name: "Ellora Caves",
+        state: "Maharashtra",
+        coords: [20.026, 75.179],
+        period: "6th – 10th c. CE",
+        movement: ["Hindu", "Buddhist", "Jain"],
+        summary: "Rock-cut temples including Kailasa — a marvel of stone-carving.",
+        key: ["Kailasa Temple", "Jain caves"],
+        img: "elora.jpg"
+      },
+      {
+        id: "khajuraho",
+        name: "Khajuraho Temples",
+        state: "Madhya Pradesh",
+        coords: [24.851, 79.922],
+        period: "10th – 12th c. CE",
+        movement: ["Chandela", "Temple sculpture"],
+        summary: "Intricate sandstone temples with divine and sensuous themes.",
+        key: ["Kandariya Mahadeva", "Lakshmana Temple"],
+        img: "khajuraho.jpg"
+      },
+      {
+        id: "konark",
+        name: "Konark Sun Temple",
+        state: "Odisha",
+        coords: [19.887, 86.094],
+        period: "13th c. CE",
+        movement: ["Kalinga architecture"],
+        summary: "Stone chariot of the Sun God with 24 wheels and detailed carvings.",
+        key: ["Sun Chariot", "Sculptural friezes"],
+        img: "konark.jpg"
+      },
+      {
+        id: "hampi",
+        name: "Hampi (Vijayanagara)",
+        state: "Karnataka",
+        coords: [15.335, 76.46],
+        period: "14th – 16th c. CE",
+        movement: ["Vijayanagara", "Architecture"],
+        summary: "Capital of Vijayanagara empire, with temples and reliefs.",
+        key: ["Vittala Temple", "Hazara Rama reliefs"],
+        img: "hampi.jpeg"
+      },
+      {
+        id: "thanjavur",
+        name: "Thanjavur / Chola Art",
+        state: "Tamil Nadu",
+        coords: [10.786, 79.137],
+        period: "10th – 12th c.",
+        movement: ["Chola bronzes", "Tanjore painting"],
+        summary: "Famed for Chola bronze Natarajas and Tanjore paintings.",
+        key: ["Brihadeeswarar Temple", "Chola bronzes"],
+        img: "thanjavur.jpg"
+      },
+      {
+        id: "santiniketan",
+        name: "Santiniketan (Bengal School)",
+        state: "West Bengal",
+        coords: [23.677, 87.685],
+        period: "20th c.",
+        movement: ["Bengal School", "Modernism"],
+        summary: "Tagore’s Visva-Bharati; cradle of Bengal School & pan-Asian art.",
+        key: ["Nandalal Bose", "Ramkinkar Baij"],
+        img: "shantiniketan.png"
+      },
+      {
+        id: "mumbai",
+        name: "Mumbai — Progressive Artists' Group",
+        state: "Maharashtra",
+        coords: [19.076, 72.8777],
+        period: "1947 – 1956",
+        movement: ["Modernism"],
+        summary: "Souza, Raza, Husain pioneered post-independence Indian modern art.",
+        key: ["F.N. Souza", "M.F. Husain", "S.H. Raza"],
+        img: "mumbai.jpg"
+      }
+    ];
+
+    // --- Map Setup ---
+    const map = L.map('map').setView([22.5, 79], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors | Made by Eshan'
+    }).addTo(map);
+
+    // --- Markers ---
+    const markers = {};
+    PLACES.forEach(p => {
+      const marker = L.marker(p.coords).addTo(map);
+      marker.bindPopup(`
+        <h3>${p.name}</h3>
+        <small>${p.state} • ${p.period}</small>
+        <div class="tags">${p.movement.map(m => `<span>${m}</span>`).join(" ")}</div>
+        <p>${p.summary}</p>
+        <p><b>Key works:</b> ${p.key.join(", ")}</p>
+        <img src="${p.img}" class="preview"/>
+      `);
+      markers[p.id] = marker;
+    });
+
+    // --- Sidebar Cards ---
+    const cardsDiv = document.getElementById("cards");
+    function renderCards(query="") {
+      cardsDiv.innerHTML = "";
+      PLACES.filter(p =>
+        p.name.toLowerCase().includes(query) ||
+        p.summary.toLowerCase().includes(query) ||
+        p.key.join(" ").toLowerCase().includes(query)
+      ).forEach(p => {
+        const div = document.createElement("div");
+        div.className = "place-card";
+        div.innerHTML = `
+          <strong>${p.name}</strong><br/>
+          <small>${p.state} • ${p.period}</small>
+          <div class="tags">${p.movement.map(m => `<span>${m}</span>`).join(" ")}</div>
+          <img src="${p.img}" class="preview"/>
+        `;
+        div.onclick = () => {
+          map.setView(p.coords, 7);
+          markers[p.id].openPopup();
+        };
+        cardsDiv.appendChild(div);
+      });
+    }
+    renderCards();
+
+    // --- Search ---
+    document.getElementById("search").addEventListener("input", e => {
+      renderCards(e.target.value.toLowerCase());
+    });
+  </script>
+</body>
+</html>
